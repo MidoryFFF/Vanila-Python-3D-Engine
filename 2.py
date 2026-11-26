@@ -1,7 +1,10 @@
 import turtle as tu
 import math
+import time
+from functools import wraps
 
-class vector3:
+
+class Vector3:
     def __init__(self, x = 0, y = 0, z = 0):
         self.x = x
         self.y = y
@@ -20,7 +23,7 @@ class vector3:
 
     def magnitude(self):
         return (self.x**2 + self.y**2 + self.z**2)**0.5
-
+    
     def to_2D(self):
         if (self.z != 0):
             return (self.x/abs(self.z), self.y/abs(self.z))
@@ -32,34 +35,64 @@ class vector3:
         x = x*WIDTH
         y = y*HEIGHT
         return x, y
-
+    
     def to_list(self):
         return self.x, self.y, self.z
 
     def __truediv__(self, other):
         if (not isinstance(other, (int, float)) or other == 0):
-            raise ValueError("Деление возможно только на ненулевое число")
+            if (other == 0):
+                raise ZeroDivisionError("Деление на ноль не возможно")
+            else:
+                raise ValueError("Деление возможно только на число")
         else:
-            return vector3(self.x / other, self.y / other, self.z / other)
+            return Vector3(self.x / other, self.y / other, self.z / other)
 
     def __mul__(self, other):
-        if (not isinstance(other, (int, float))):
-            raise ValueError("Умножение возможно только на число")
+        if (not isinstance(other, (int, float, Matrix3x3, Vector3))):
+            raise ValueError("Умножение возможно только на число, матрицу или вектор")            
+        if (isinstance(other, Matrix3x3)):
+            result_vector = [0, 0 ,0]
+            for i in range(3):
+                for j in range(3):
+                    result_vector[i] += other.volues[i][j] * self.to_list()[j]
+            return Vector3(result_vector[0], result_vector[1], result_vector[2])
+        if (isinstance(other, Vector3)):
+            return Vector3(self.y * other.z - self.z * other.y, 
+                           self.z * other.x - self.x * other.z, 
+                           self.x * other.y - self.y * other.x)
         else:
-            return vector3(self.x * other, self.y * other, self.z * other)
+            return Vector3(self.x * other, self.y * other, self.z * other)
 
     def __add__(self, other):
-        if (not isinstance(other, (vector3))):
+        if (not isinstance(other, (Vector3))):
             raise ValueError("Сложение возможно только между векторами")
         else:
-            return vector3(self.x + other.x, self.y + other.y, self.z + other.z)
+            return Vector3(self.x + other.x, self.y + other.y, self.z + other.z)
 
     def __sub__(self, other):
-        if (not isinstance(other, (vector3))):
+        if (not isinstance(other, (Vector3))):
             raise ValueError("Вычетание возможно только между векторами")
         else:
             return self + (other * (-1))
 
+    def get_angle(self, other: Vector3):
+        if (not isinstance(other, (Vector3))):
+            raise ValueError("Вычисление угла возможно только между двумя векторами")
+
+        sk_vec = self.sk_mul(other)
+        mag = self.magnitude() * other.magnitude()
+        if (mag != 0):
+            return math.acos(sk_vec/mag)
+        else:
+            raise ZeroDivisionError("Ни один из векторов не может быть нулевой длины")
+
+    def sk_mul(self, other: Vector3):
+        if (not isinstance(other, (Vector3))):
+            raise ValueError("Вычисление сколярного произведения возможно только между двумя векторами")
+
+        return Vector3(self.x * other.x, self.y * other.y, self.z * other.z)
+        
     def __str__(self):
         return str([self.x, self.y, self.z])
 
@@ -92,102 +125,265 @@ class Matrix3x3:
                     for k in range(3):
                         result_matrix[i][j] += self.volues[i][k] * other.volues[k][j]
             return Matrix3x3(result_matrix)
-        if (isinstance(other, vector3)):
-            result_vector = [0, 0 ,0]
-            for i in range(3):
-                for j in range(3):
-                    result_vector[i] += self.volues[i][j] * other.to_list()[j]
-            return vector3(result_vector[0], result_vector[1], result_vector[2])
         else:
             raise ValueError("Ошибка выбора умножаемого типа типа")
 
+class Color:
+    def __init__(self, r: int, g: int, b: int):
+        if (not(0 <= r <= 255) or not(0 <= g <= 255) or not(0 <= b <= 255)):
+            raise ValueError("Выход за пределы цветового пространства")
+        if (not isinstance(r, int) or not isinstance(b, int) or not isinstance(b, int)):
+            raise ValueError("Неверный тип значения")
+        self.r = r
+        self.g = g
+        self.b = b
+
+    def get_hex(self):
+        r = hex(self.r)[2:].zfill(2)
+        g = hex(self.g)[2:].zfill(2)
+        b = hex(self.b)[2:].zfill(2)
+        return f"#{r.upper()}{g.upper()}{b.upper()}"
+
+    def __add__(self, other):
+        if (not isinstance(other, (Color))):
+            raise ValueError("Сложение возможно только между векторами")
+        else:
+            return Color(self.r + other.r, self.g + other.g, self.b + other.b)
+
+    def __str__(self):
+        return self.get_hex()
+
+    def get_rgb(self):
+        return self.r, self.g, self.b
+
+    def from_hex(hex: str):
+        if (hex[0] != "#" or len(hex[1:]) != 6):
+            raise ValueError("Не верное представление hex кода, формат должен представлять #RRGGBB")
+
+        try:
+            r = int(hex[1:3], 16)
+            g = int(hex[3:5], 16)
+            b = int(hex[5:7], 16)
+            return Color(r, g, b)
+        except ValueError:
+            raise ValueError("Не верное кодирование hex кода, диапазон значений должен быть от 0 до F в 16-ричной системе счисления")
+
+class FPS:
+    START_TIME = 0
+    LAST_FPS_CHECK = 0
+    FPS = 24
+
+    def __init__(self):
+        FPS.START_TIME = time.time()
+
+    def FPS_counter(func):
+        @wraps(func)
+        def wrapped(self, *args, **kwargs):
+            start = time.perf_counter()
+
+            result = func(self, *args, **kwargs)
+
+            frame_time = time.perf_counter() - start
+            target_time = 1 / FPS.FPS
+            time.sleep(max(0, target_time - frame_time))
+
+            actual_time = time.perf_counter() - start
+            FPS.LAST_FPS_CHECK = actual_time
+
+            print(
+                f"FPS: {1 / actual_time:.2f} | "
+                f"Delta time: {actual_time:.4f}"
+            )
+            return result
+        return wrapped
+
+def get_normal_by_3_points(p1: Vector3, p2: Vector3, p3: Vector3):
+    vec1 = p1 - p3
+    vec2 = p2 - p3
+    return (vec1 * vec2).normalized_vetor()
 
 class Shape3D:
     MAX_PENSIZE = 50
     WIDTH = 800
     HEIGHT = 800
 
-    def __init__(self, pointsList: list[vector3], connectionsList: list[list[int]], centerOfMass: vector3, globalPosition: vector3):
-        self.mass_center: vector3 = centerOfMass
-        self.global_position: vector3 = globalPosition
+    def __init__(self, pointsList: list[Vector3], normalsColorized: list[list[Vector3, Color]], connectionsList: list[list[int]], centerOfMass: Vector3 = Vector3(), globalPosition: Vector3 = Vector3()):
+        '''
+        Саммари:
+            pointsList - список точек фигуры
+            normals_colorized - список списков из нормли к пломскости и цвета этой плоскости
+            connectionsList - список списков из индексов-связей между точко и нормалью плоскости к которой она относится
+            centerOfMass - НЕ ИМПЛЕМЕНТИРОВАННО точка вокруг которой порисходит вращение фигуры
+            globalPosition - точка смещения фигуры относительно глобальных координат
+        '''
+        self.mass_center: Vector3 = centerOfMass
+        self.global_position: Vector3 = globalPosition
         self.scale = 1
-        self.rotation_points_list: dict[vector3, list[int]] = [[i + self.mass_center, []] for i in pointsList]
-        for i in connectionsList:
-            if (i[0] < len(self.rotation_points_list) and i[1] < len(self.rotation_points_list)):
-                self.rotation_points_list[i[0]][1].append(i[1])
+        self.transform_vectors = [Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1)]
+        self.normals_colorized: list[list[Vector3, Color]] = normalsColorized
+        self.vertices_coralated_to_normals: list[Vector3, list[int]] = [[i, []] for i in pointsList]
+        for i in range(len(connectionsList)):
+            if (len(connectionsList[i]) != 2):
+                raise IndexError("в списке connectionsList должно быть ровно 2 указателя, указатель на вершину и указатель на нормаль")
+            if (connectionsList[i][1] > len(pointsList)):
+                raise IndexError("указатели на нормаль в connectionsList должены быть меньше количества вершин")
+            if (connectionsList[i][1] > len(normalsColorized)):
+                raise IndexError("указатели на нормаль в connectionsList должены быть меньше количества нормалей")
+            for j in range(len(self.vertices_coralated_to_normals)):
+                if (self.vertices_coralated_to_normals[j][0] == pointsList[connectionsList[i][0]]):
+                    self.vertices_coralated_to_normals[j][1].append(connectionsList[i][1])
 
-    def shift_shape(self, newGlobalPosition: vector3):
+        for i in range(len(self.normals_colorized)):
+            if (self.normals_colorized[i][0].magnitude() == 0):
+                points = []
+                for j in range(len(self.vertices_coralated_to_normals)):
+                    if (i in self.vertices_coralated_to_normals[j][1]):
+                        points.append(self.vertices_coralated_to_normals[j][0])
+                normal = get_normal_by_3_points(points[0], points[1], points[2])
+                median = (points[0] + points[1] + points[2])/3
+                if ((normal + median - self.mass_center).magnitude() < ((normal * -1) + median - self.mass_center).magnitude()):
+                    normal *= -1
+                self.normals_colorized[i][0] = normal
+
+
+    def set_position(self, newGlobalPosition: Vector3):
         self.global_position = newGlobalPosition
 
-    def rotate(self, angle: float, axis: vector3):
+    def shift_position(self, shiftAmount: Vector3):
+        self.global_position += shiftAmount
+
+    def change_scale(self, scale: float):
+        self.scale = max(0, scale)
+
+    def rotate(self, angle: float, axis: Vector3):
         axis.normalize()
-        #angle %= 360
+        angle = angle * 3.14/180
         R = Matrix3x3()
         K = Matrix3x3([[0, axis.z * (-1), axis.y], 
                        [axis.z, 0, axis.x * (-1)],
                        [axis.y * (-1), axis.x, 0]])
         R += K * math.sin(angle)
         R += K * K * (1 - math.cos(angle))
-        for point in range(len(self.rotation_points_list)):
-            self.rotation_points_list[point][0] = R * self.rotation_points_list[point][0]
+        for point in range(len(self.vertices_coralated_to_normals)):
+            self.vertices_coralated_to_normals[point][0] = (self.vertices_coralated_to_normals[point][0] + self.mass_center) * R
+        for i in range(3):
+            self.transform_vectors[i] *= R
 
-    def change_scale(self, scale: float):
-        self.scale = max(0, scale)
-
+    # TODO: rewrite
     def to_2D(self):
-        poitns_list_2D = [vector3(i.x/(abs(i.z) if i.z != 0 else 1) * Shape3D.WIDTH, ((i.y/abs(i.z)) if i.z != 0 else 0) * Shape3D.HEIGHT, i.z) for i in self.rotation_points_list]
+        poitns_list_2D = [Vector3(i.x/(abs(i.z) if i.z != 0 else 1) * Shape3D.WIDTH, ((i.y/abs(i.z)) if i.z != 0 else 0) * Shape3D.HEIGHT, i.z) for i in self.vertices_coralated_to_normals]
         return poitns_list_2D
 
     def DrawShape(self):
-        for point_index in range(len(self.rotation_points_list)):
-            for t_point_index in range(len(self.rotation_points_list[point_index][1])):
-                from_point = (self.rotation_points_list[point_index][0] * self.scale) + self.global_position
-                to_point = (self.rotation_points_list[self.rotation_points_list[point_index][1][t_point_index]][0] * self.scale) + self.global_position
-                Shape3D.DrawLine(from_point, to_point, "green")
+        for playne_index in range(len(self.normals_colorized)):
+            if (self.is_plane_visible(playne_index)):
+                self.DarwPlane(playne_index)
+            Shape3D.DrawLine(Vector3(playne_index/2 + 2, 0, 10), 
+                             Vector3(0, self.is_plane_visible(playne_index), 0) + Vector3(playne_index/2 + 2, 0, 10), 
+                             color=self.normals_colorized[playne_index][1].get_hex() , is_debug = True)
+            # tu.update()
+            # time.sleep(2)
+            # tu.clear()
 
-    def UpdateShape(self, DeltaTime: float):
-        pass
+    def is_plane_visible(self, id):
+        normal = self.transform_direction(self.normals_colorized[id][0])
+        plane_center = Vector3()
+        amount = 0
+        for i in self.vertices_coralated_to_normals:
+            if (id in i[1]):
+                plane_center += i[0]
+                amount += 1
+        if (amount != 0):
+            plane_center /= amount
+        else:
+            raise IndexError("Данного id нет в списке")
+        plane_center += self.global_position
+        rs = normal.x * plane_center.x + normal.y * plane_center.y + normal.z * plane_center.z
+        return rs >= 0
 
-    def __str__(self):
-        string = ""
-        for i in self.rotation_points_list:
-            string += str(i) + "\n" + str([str(i) for i in self.rotation_points_list[i]]) + "\n"
-        return string
+    # TODO: rewrite
+    def GetRaw(self):
+        points: list[Vector3] = [i[0] for i in self.vertices_coralated_to_normals]
+        connections: list[list[int]] = [i[1] for i in self.vertices_coralated_to_normals]
+        return points, connections
 
-    def DrawLine(from_point: vector3, to_point: vector3, color: str, is_debug = False):
+    # TODO: rewrite
+    # def __str__(self):
+    #     string = ""
+    #     for i in range(len(self.vertices_coralated_to_normals)):
+    #         string += str(i) + "\n" + str([str(j) for j in self.vertices_coralated_to_normals[i]]) + "\n"
+    #     return string
+
+    # TODO: rewrite
+    def __add__(self, other):
+        if (not isinstance(other, Shape3D)):
+            raise TypeError("Объеденение поддерживается только между фигурами")
+        
+        p1, c1 = self.GetRaw()
+        p2, c2 = other.GetRaw()
+        p1 = [i + self.global_position for i in p1]
+        p2 = [i + other.global_position for i in p2]
+        connections = []
+        for i in range(len(p1)):
+            for j in range(len(c1[i])):
+                connections += [[i, c1[i][j]]]
+        for i in range(len(p2)):
+            for j in range(len(c2[i])):
+                #print(i + len(p1))
+                connections += [[i + len(p1), c2[i][j] + len(p1)]]
+        #print(connections)
+        return Shape3D(p1 + p2, connections, self.mass_center, self.global_position)
+
+    def DarwPlane(self, noramlId):
+        plane_vertices = []
+        for i in range(len(self.vertices_coralated_to_normals)):
+            if (noramlId in self.vertices_coralated_to_normals[i][1]):
+                plane_vertices.append(self.vertices_coralated_to_normals[i][0])
+
+        # print(self.normals_colorized[noramlId][1].get_hex())
+        tu.fillcolor(self.normals_colorized[noramlId][1].get_hex())
+        if (len(plane_vertices) == 3):
+            tu.goto((plane_vertices[0] + self.global_position).ScreenPoints(WIDTH=Shape3D.WIDTH, HEIGHT=Shape3D.HEIGHT))
+            tu.begin_fill()
+            for i in range(len(plane_vertices)):
+                Shape3D.DrawLine(plane_vertices[i - 1] + self.global_position, plane_vertices[i] + self.global_position)
+        # tu.dot(10, "red")
+        tu.end_fill()
+
+    def DrawLine(from_point: Vector3, to_point: Vector3, color: str = "green", is_debug: bool = False):
         thikness = 0
         if ((from_point.z + to_point.z)/2 > 0):
             thikness = Shape3D.MAX_PENSIZE/abs((from_point.z + to_point.z)/2)
-        if (from_point.z <= 0 and to_point.z <= 0):
-            tu.color("black")
-        else:
-            tu.color(color)
         tu.pensize(thikness)
         tu.penup()
         tu.goto(from_point.ScreenPoints(WIDTH=Shape3D.WIDTH, HEIGHT=Shape3D.HEIGHT))
-        tu.pendown()
         if (is_debug):
+            tu.color(color)
+            tu.pendown()
             tu.dot(thikness*2)
         tu.goto(to_point.ScreenPoints(WIDTH=Shape3D.WIDTH, HEIGHT=Shape3D.HEIGHT))
-        tu.update()
+        tu.penup()
+
+    def transform_direction(self, vector: Vector3):
+        res_vec = Vector3()
+        listed_vector = vector.to_list()
+        for i in range(3):
+            res_vec += self.transform_vectors[i] * listed_vector[i]
+        return res_vec
+
 
 class Space3D:
     defaul_shapes = {
-        "cube": Shape3D([vector3(list(map(float, i.split(",")))[0], list(map(float, i.split(",")))[1], list(map(float, i.split(",")))[2]) for i in "1,1,-1;-1,1,-1;-1,-1,-1;1,-1,-1;1,1,1;-1,1,1;-1,-1,1;1,-1,1".split(";")], 
-                       [[0, 1], [1, 2], [2, 3], [3, 0],
-                        [4, 5], [5, 6], [6, 7], [7, 4],
-                        [0, 4], [1, 5], [2, 6], [3, 7]], 
-                        vector3(0, 0, 0), vector3(0, 0, 0)),
-        "tetraider": Shape3D([vector3(list(map(float, i.split(",")))[0], list(map(float, i.split(",")))[1], list(map(float, i.split(",")))[2]) for i in "-1,-1,-1;1,-1,-1;0,-1,1;0,1,-0.25".split(";")],
-                       [[0, 1], [1, 2], [2, 3], [3, 0],
-                        [3, 1], [2, 0]],
-                        vector3(0, 0, 0), vector3(0, 0, 0))
+        "tetraider": ([Vector3(list(map(float, i.split(",")))[0], list(map(float, i.split(",")))[1], list(map(float, i.split(",")))[2]) for i in "-1,-1,-1;1,-1,-1;0,-1,1;0,1,-0.25".split(";")],
+                      [[Vector3(), Color(0, 0, 255)], [Vector3(), Color(0, 255, 0)], [Vector3(), Color(0, 255, 255)], [Vector3(), Color(255, 0, 0)]],
+                     [[0, 0], [0, 1], [0, 2], [1, 0], [1, 2], [1, 3], 
+                      [2, 0], [2, 1], [2, 3], [3, 1], [3, 2], [3, 3]],
+                      Vector3(5, 0, 0), Vector3(0, 0, 0)),
     }
-
     def __init__(self):
         self.shapes: list[Shape3D] = []
         tu.bgcolor("black")
-        tu.tracer(0, 0)
+        tu.tracer(0)
         tu.hideturtle()
 
     def __add__(self, other):
@@ -202,28 +398,19 @@ class Space3D:
         else:
             self.shapes.remove(other)
 
-    def Update(self, deltaTime):
+    @FPS.FPS_counter
+    def Update(self):
         tu.clear()
         for shape in self.shapes:
-            shape.DrawShape()
+            if (shape.global_position.z >= 0):
+                shape.DrawShape()
         tu.update()
 
-if (__name__ == "__main__"):
-    import time
-    space = Space3D()
-    space + Space3D.defaul_shapes["tetraider"]
-    TIME = 0
-    DELTA_TIME = 1/60
-
-    distanse = 2
-    while TIME <= 1000:
-        TIME_SECNCE_START = TIME * DELTA_TIME
-        space.Update(TIME_SECNCE_START)
-        ratationg_vector: vector3 = vector3(math.sin(TIME_SECNCE_START + 5) * distanse, math.cos(TIME_SECNCE_START + 5) * distanse, 0)
-        space.shapes[0].shift_shape(vector3(math.sin(TIME_SECNCE_START + 5) * distanse, math.cos(TIME_SECNCE_START + 5) * distanse, 10))
-        space.shapes[0].rotate(DELTA_TIME * distanse/2, ratationg_vector)
-        #space.shapes[0].change_scale(math.sin(TIME_SECNCE_START)/2 + 1)
-        TIME += 1
-        time.sleep(DELTA_TIME)
-    tu.done()
-
+space = Space3D()
+space + Shape3D(Space3D.defaul_shapes["tetraider"][0], Space3D.defaul_shapes["tetraider"][1], Space3D.defaul_shapes["tetraider"][2])
+space.shapes[0].shift_position(Vector3(0, 2, 10))
+#space.Update()
+for i in range(1000):
+    space.shapes[0].rotate(2, Vector3(math.sin(i/ 100), math.cos(i / 100), 0))
+    space.Update()
+tu.done()
