@@ -203,15 +203,6 @@ def get_normal_by_3_points(p1: Vector3, p2: Vector3, p3: Vector3):
     vec2 = p2 - p3
     return (vec1 * vec2).normalized_vetor()
 
-        try:
-            r = int(hex[1:3], 16)
-            g = int(hex[3:5], 16)
-            b = int(hex[5:7], 16)
-            return Color(r, g, b)
-        except ValueError:
-            raise ValueError("Не верное кодирование hex кода, диапазон значений должен быть от 0 до F в 16-ричной системе счисления")
-
-
     
 class Shape3D:
     MAX_PENSIZE = 50
@@ -253,10 +244,10 @@ class Shape3D:
                 normal = get_normal_by_3_points(points[0], points[1], points[2])
                 median = (points[0] + points[1] + points[2])/3
                 if ((normal + median - self.mass_center).magnitude() > ((normal * -1) + median - self.mass_center).magnitude()):
-                    print(normal)
+                    #print(normal)
                     normal *= -1
                 self.normals_colorized[i][0] = normal
-                print(i, normal)
+                #print(i, normal)
 
 
     def set_position(self, newGlobalPosition: Vector3):
@@ -370,7 +361,7 @@ class Shape3D:
     def DrawLine(from_point: Vector3, to_point: Vector3, color: str = "green", is_debug: bool = False):
         thikness = 0
 
-        print(type(from_point))
+        #print(type(from_point))
         if ((from_point.z + to_point.z)/2 > 0):
             thikness = Shape3D.MAX_PENSIZE/abs((from_point.z + to_point.z)/2)
         tu.pensize(thikness)
@@ -448,5 +439,5 @@ for _ in range(1000):
     space.shapes[0].rotate(25, Vector3(1, 1, 0))
     space.shapes[1].set_position(Vector3(0 + math.sin(FPS.LAST_FPS_CHECK * 2) * 5, 0, 10 + math.cos(FPS.LAST_FPS_CHECK * 2) * 5))
     space.Update_sreen()
-    print(FPS.time_sence_start())
+    #print(FPS.time_sence_start())
 tu.done()
