@@ -203,6 +203,16 @@ def get_normal_by_3_points(p1: Vector3, p2: Vector3, p3: Vector3):
     vec2 = p2 - p3
     return (vec1 * vec2).normalized_vetor()
 
+        try:
+            r = int(hex[1:3], 16)
+            g = int(hex[3:5], 16)
+            b = int(hex[5:7], 16)
+            return Color(r, g, b)
+        except ValueError:
+            raise ValueError("Не верное кодирование hex кода, диапазон значений должен быть от 0 до F в 16-ричной системе счисления")
+
+
+    
 class Shape3D:
     MAX_PENSIZE = 50
     WIDTH = 800
@@ -359,6 +369,8 @@ class Shape3D:
 
     def DrawLine(from_point: Vector3, to_point: Vector3, color: str = "green", is_debug: bool = False):
         thikness = 0
+
+        print(type(from_point))
         if ((from_point.z + to_point.z)/2 > 0):
             thikness = Shape3D.MAX_PENSIZE/abs((from_point.z + to_point.z)/2)
         tu.pensize(thikness)
